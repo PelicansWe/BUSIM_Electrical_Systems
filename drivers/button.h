@@ -19,10 +19,20 @@ void configure_button(uint pin);
 // Read the button and filter out bounce. Call this every time through the
 // main loop. Returns true only on the loop where the button changes
 // (pressed to released, or released to pressed), and false otherwise.
-bool update_button(uint pin);
+bool update_button_state(int pin, Input *input);
 
 // Returns true if the button is pressed, false if it's released.
 // This is the filtered value from the last call to update_button.
 bool get_button(uint pin);
 
+void setup_input_button(uint pin);
+
+void configure_led(uint pin);
+
+void turn_on_button(uint pin);
+
+void turn_off_button(uint pin);
+
+// Returns true if the button is on, false if it's off.
+bool get_button_state(uint pin);
 #endif
