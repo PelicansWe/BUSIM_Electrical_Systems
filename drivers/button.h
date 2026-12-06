@@ -1,38 +1,33 @@
-// button.h - driver for a push button or 2-position toggle switch on a GPIO pin.
-//
-// This file lists the functions other code can use.
-// How they work is in button.c.
-//
-// Wiring: one side of the button goes to the GPIO pin, the other side to GND.
-// The pin is pulled up inside the Pico, so it reads high when the button is
-// released and low when it's pressed. The functions below handle that, so
-// "pressed" always means true.
-
 #ifndef BUTTON_H
 #define BUTTON_H
 
+#include <stdbool.h>
 #include "pico/stdlib.h"
 
-// Set up the pin for a button. Call this once before using the other functions.
+// How long (ms) a new reading must stay the same before it is accepted.
+#define BUTTON_DEBOUNCE_MS 20
+
+// Set up a pin as a debounced, pulled-up button input.
+// Call once before using the other button functions.
 void configure_button(uint pin);
 
-// Read the button and filter out bounce. Call this every time through the
-// main loop. Returns true only on the loop where the button changes
-// (pressed to released, or released to pressed), and false otherwise.
-bool update_button_state(int pin, Input *input);
+// Sample the button and run the debounce filter. Call this every pass
+// through the main loop. Returns true only on the call where the filtered
+// state changes (released->pressed or pressed->released), false otherwise.
+bool update_button_state(uint pin);
 
-// Returns true if the button is pressed, false if it's released.
-// This is the filtered value from the last call to update_button.
+// Returns the filtered state: true if pressed, false if released.
 bool get_button(uint pin);
 
-void setup_input_button(uint pin);
+// Toggle mode: each press flips a latched on/off state, like a push-on /
+// push-off switch. Call this every pass through the main loop INSTEAD of
+// update_button_state() for the same pin (it calls it internally, so using
+// both would make one of them miss events). Returns true on the call where
+// the on/off state flipped, false otherwise.
+bool update_button_toggle(uint pin);
 
-void configure_led(uint pin);
-
-void turn_on_button(uint pin);
-
-void turn_off_button(uint pin);
-
-// Returns true if the button is on, false if it's off.
+// Returns the latched on/off state: true = on, false = off.
+// Starts off after configure_button(). Only changes via update_button_toggle().
 bool get_button_state(uint pin);
-#endif
+
+#endif // BUTTON_H

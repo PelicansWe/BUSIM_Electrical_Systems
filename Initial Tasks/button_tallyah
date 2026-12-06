@@ -1,0 +1,85 @@
+#include "button.h"
+#include "hardware/gpio.h"
+
+typedef struct {
+    bool stable;            // filtered state (true = pressed)
+    bool candidate;         // most recent raw reading
+    bool toggled;           // latched on/off state, flipped on each press
+    uint32_t candidate_ms;  // when the candidate first appeared
+} ButtonState;
+
+// One slot per GPIO so callers don't have to keep their own state.
+static ButtonState buttons[NUM_BANK0_GPIOS];
+
+static inline uint32_t now_ms(void) {
+    return time_us_32() / 1000;
+}
+
+// Raw read, inverted because of the pull-up (low = pressed).
+static inline bool read_pressed(uint pin) {
+    return !gpio_get(pin);
+}
+
+void configure_button(uint pin) {
+    if (pin >= NUM_BANK0_GPIOS) return;
+
+    gpio_init(pin);
+    gpio_set_dir(pin, GPIO_IN);
+    gpio_pull_up(pin);
+
+    // Start from the current pin level so we don't report a fake
+    // "changed" event on the first update after boot.
+    // (Brief delay lets the pull-up settle.)
+    sleep_us(100);
+    bool raw = read_pressed(pin);
+    buttons[pin].stable = raw;
+    buttons[pin].candidate = raw;
+    buttons[pin].toggled = false;
+    buttons[pin].candidate_ms = now_ms();
+}
+
+bool update_button_state(uint pin) {
+    if (pin >= NUM_BANK0_GPIOS) return false;
+
+    ButtonState *b = &buttons[pin];
+    bool raw = read_pressed(pin);
+    uint32_t now = now_ms();
+
+    if (raw != b->candidate) {
+        // Reading changed (or is bouncing): restart the timer.
+        b->candidate = raw;
+        b->candidate_ms = now;
+        return false;
+    }
+
+    // Reading has held steady; accept it once it's been stable long enough.
+    // Unsigned subtraction stays correct even when the timer wraps.
+    if (b->candidate != b->stable &&
+        (now - b->candidate_ms) >= BUTTON_DEBOUNCE_MS) {
+        b->stable = b->candidate;
+        return true;
+    }
+
+    return false;
+}
+
+bool get_button(uint pin) {
+    if (pin >= NUM_BANK0_GPIOS) return false;
+    return buttons[pin].stable;
+}
+
+bool update_button_toggle(uint pin) {
+    if (pin >= NUM_BANK0_GPIOS) return false;
+
+    // Only react to the moment the button goes from released to pressed.
+    if (update_button_state(pin) && buttons[pin].stable) {
+        buttons[pin].toggled = !buttons[pin].toggled;
+        return true;
+    }
+    return false;
+}
+
+bool get_button_state(uint pin) {
+    if (pin >= NUM_BANK0_GPIOS) return false;
+    return buttons[pin].toggled;
+}
