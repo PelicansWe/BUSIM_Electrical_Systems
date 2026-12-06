@@ -3,6 +3,8 @@
 #define DEBOUNCE_US 20000
 
 static int last_position[NUM_BANK0_GPIOS];
+static int last_reading[NUM_BANK0_GPIOS];
+static uint64_t start[NUM_BANK0_GPIOS];
 
 void configure_three_position(uint pin) {
   // Configure pin A
@@ -36,19 +38,17 @@ int get_three_position(uint pin) { return last_position[pin]; }
 
 bool update_three_position(uint pin) {
   int current_position = read_three_position(pin);
-  static bool debouncing = false;
-  static uint16_t start = 0;
 
-  if (current_position != last_position[pin]) {
-    if (!debouncing) {
-      start = time_us_64();
-      debouncing = true;
-    }
-    if (time_us_64() - start > DEBOUNCE_US) {
-      last_position[pin] = current_position;
-      debouncing = false;
-      return true;
-    }
+  if (current_position != last_reading[pin]) {
+    last_reading[pin] = current_position;
+    start[pin] = time_us_64();
+    return false;
+  }
+
+  if (time_us_64() - start[pin] > DEBOUNCE_US &&
+      current_position != last_position[pin]) {
+    last_position[pin] = current_position;
+    return true;
   }
   return false;
 }
