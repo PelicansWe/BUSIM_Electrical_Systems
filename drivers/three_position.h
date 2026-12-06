@@ -3,6 +3,8 @@
 // Outer pin A connects to GPIO pin with configured pull-down resistor
 // Outer pin B connects to GPIO pin with configured pull-down resistor
 
+#include "pico/stdlib.h"
+
 #ifndef THREE_POSITION_H
 #define THREE_POSITION_H
 
@@ -10,11 +12,9 @@
 #define THREE_POSITION_MIDDLE 1
 #define THREE_POSITION_B 2
 
-#include "pico/stdlib.h"
-
 void configure_three_position(uint pin);
 
-int read_three_position(uint pin);
+int get_three_position(uint pin);
 
 bool update_three_position(uint pin);
 
